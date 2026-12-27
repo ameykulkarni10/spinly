@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120d2b">
+<title>Spinly — can't decide? Spin it.</title>
+<meta name="description" content="Can't decide? Add your options, spin the wheel, and do what it lands on. Free, no login.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff5d8f'/%3E%3Cpath d='M32 32 L32 2 A30 30 0 0 1 58 47Z' fill='%23ffc94d'/%3E%3Cpath d='M32 32 L58 47 A30 30 0 0 1 6 47Z' fill='%236c5cff'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#120d2b; --bg2:#1d1645; --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.12);
+  --text:#f4f1ff; --muted:#a9a3c9; --accent:#ff5d8f; --accent2:#ffc94d; --ok:#3ddc97;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{
+  font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color:var(--text);
+  background:radial-gradient(1200px 700px at 50% -10%,#3a2a8a 0%,transparent 60%),
+             radial-gradient(800px 600px at 110% 110%,#5a1f5e 0%,transparent 55%),var(--bg);
+  background-attachment:fixed;
+}
+.wrap{max-width:520px;margin:0 auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px;letter-spacing:-.3px}
+.logo svg{width:30px;height:30px}
+.iconbtn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:18px;display:grid;place-items:center;cursor:pointer}
+.tag{color:var(--muted);font-size:14px;margin:0 0 14px}
+
+.wheelbox{position:relative;width:100%;aspect-ratio:1;margin:6px auto 14px;max-width:420px}
+canvas#wheel{width:100%;height:100%;display:block;filter:drop-shadow(0 18px 40px rgba(0,0,0,.45))}
+.pointer{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:34px;height:44px;z-index:2;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
+.hub{position:absolute;left:50%;top:50%;width:22%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fff,#ddd6ff 60%,#b9aef5);border:4px solid #1b1440;
+  display:grid;place-items:center;font-weight:900;color:#1b1440;font-size:clamp(14px,4vw,20px);cursor:pointer;z-index:2;
+  box-shadow:0 6px 18px rgba(0,0,0,.4);user-select:none;transition:transform .15s}
+.hub:active{transform:translate(-50%,-50%) scale(.94)}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);font-size:15px;padding:30%}
+
+.spin{width:100%;border:0;border-radius:18px;padding:17px;font:inherit;font-size:19px;font-weight:800;color:#1b1030;cursor:pointer;
+  background:linear-gradient(135deg,var(--accent2),var(--accent));box-shadow:0 10px 30px rgba(255,93,143,.35);transition:transform .12s,opacity .2s}
+.spin:active{transform:scale(.98)}
+.spin:disabled{opacity:.5}
+
+.row{display:flex;gap:8px;align-items:center}
+.modes{display:flex;gap:8px;margin:14px 0 4px}
+.toggle{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 13px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:14px;cursor:pointer;user-select:none}
+.toggle small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.sw{width:42px;height:24px;border-radius:99px;background:#3b3466;position:relative;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+.toggle.on .sw{background:var(--ok)}
+.toggle.on .sw::after{transform:translateX(18px)}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;margin-top:14px;backdrop-filter:blur(10px)}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+.card h2 span{color:var(--muted);font-weight:600;font-size:13px}
+.add input{flex:1;min-width:0;padding:13px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--text);font:inherit;font-size:16px;outline:none}
+.add input:focus{border-color:var(--accent)}
+.add button{padding:0 18px;height:48px;border-radius:14px;border:0;background:var(--text);color:#1b1030;font:inherit;font-weight:800;font-size:22px;cursor:pointer}
+.hint{color:var(--muted);font-size:12px;margin:8px 2px 0}
+ul.items{list-style:none;padding:0;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+ul.items li{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-radius:99px;background:rgba(255,255,255,.08);font-size:14px;max-width:100%;animation:pop .25s ease}
+ul.items li i{width:10px;height:10px;border-radius:50%;flex:none}
+ul.items li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ul.items li button{width:24px;height:24px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:var(--text);cursor:pointer;flex:none;font-size:13px}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:9px 13px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.chip:active{background:rgba(255,255,255,.12)}
+.actions{display:flex;gap:8px;margin-top:12px}
+.ghost{flex:1;padding:11px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.history{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.history div{display:flex;justify-content:space-between;font-size:14px;padding:6px 2px;border-bottom:1px dashed var(--line)}
+.history div:last-child{border:0}
+.history em{color:var(--muted);font-style:normal;font-size:12px}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:22px}
+footer a{color:var(--muted)}
+
+/* result */
+.overlay{position:fixed;inset:0;background:rgba(10,6,28,.72);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:20;padding:20px}
+.overlay.show{display:flex}
+.result{width:100%;max-width:380px;text-align:center;padding:26px 22px 20px;border-radius:26px;background:linear-gradient(160deg,#2a2163,#1a1442);border:1px solid var(--line);animation:rise .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes rise{from{transform:translateY(40px) scale(.85);opacity:0}}
+.result p{margin:0;color:var(--muted);font-size:14px;letter-spacing:.5px;text-transform:uppercase;font-weight:700}
+.result h3{margin:10px 0 6px;font-size:clamp(28px,9vw,40px);line-height:1.1;word-break:break-word}
+.result .dare{color:var(--accent2);font-size:14px;margin:0 0 18px}
+.result .btns{display:flex;flex-direction:column;gap:8px}
+.result .spin{font-size:17px;padding:15px}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(80px);background:#fff;color:#1b1030;padding:11px 18px;border-radius:99px;font-weight:700;font-size:14px;transition:transform .3s;z-index:40}
+.toast.show{transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#ff5d8f"/><path d="M32 32 L32 2 A30 30 0 0 1 58 47Z" fill="#ffc94d"/><path d="M32 32 L58 47 A30 30 0 0 1 6 47Z" fill="#6c5cff"/><circle cx="32" cy="32" r="7" fill="#fff"/></svg>
+      Spinly
+    </div>
+    <button class="iconbtn" id="sound" title="Sound on/off" aria-label="Sound on or off">🔊</button>
+  </header>
+  <p class="tag">Can't decide? Add your options, spin, and do what it says.</p>
+
+  <div class="wheelbox">
+    <svg class="pointer" viewBox="0 0 34 44"><path d="M17 44 L2 10 A16 16 0 1 1 32 10 Z" fill="#fff"/><circle cx="17" cy="15" r="6" fill="#ff5d8f"/></svg>
+    <canvas id="wheel"></canvas>
+    <div class="hub" id="hub">SPIN</div>
+    <div class="empty" id="empty">Add at least 2 options below</div>
+  </div>
+
+  <button class="spin" id="spinBtn">Spin the wheel</button>
+
+  <div class="modes">
+    <div class="toggle" id="elim" role="switch" aria-checked="false" tabindex="0">
+      <div>Knock-out<small>Remove the winner each spin</small></div><div class="sw"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Your options <span id="count">0</span></h2>
+    <form class="row add" id="addForm">
+      <input id="itemInput" placeholder="e.g. Pizza" maxlength="40" autocomplete="off" enterkeyhint="done">
+      <button type="submit" aria-label="Add">+</button>
+    </form>
+    <p class="hint">Tip: paste a list with commas or new lines to add many at once.</p>
+    <ul class="items" id="items"></ul>
+    <div class="actions">
+      <button class="ghost" id="shareBtn">🔗 Share wheel</button>
+      <button class="ghost" id="clearBtn">Clear all</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Quick wheels</h2>
+    <div class="chips" id="presets"></div>
+  </div>
+
+  <div class="card" id="histCard" style="display:none">
+    <h2>Recent spins <span><button class="chip" id="clearHist" style="padding:4px 10px;font-size:12px">Clear</button></span></h2>
+    <div class="history" id="history"></div>
+  </div>
+
+  <footer>Free · no login · nothing leaves your phone<br>A <a href="https://web01labs.com">web01labs</a> micro app</footer>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="result">
+    <p>The wheel has spoken</p>
+    <h3 id="winner"></h3>
+    <div class="dare">No take-backs. You have to do it. 🤝</div>
+    <div class="btns">
+      <button class="spin" id="againBtn">Spin again</button>
+      <button class="ghost" id="removeBtn">Remove it &amp; spin again</button>
+      <button class="ghost" id="closeBtn">Done</button>
+    </div>
+  </div>
+</div>
+<canvas id="confetti"></canvas>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+const COLORS = ['#ff5d8f','#ffc94d','#6c5cff','#3ddc97','#38b6ff','#ff8a4c','#c86bff','#ff6b6b','#2ed3c6','#f7e35a'];
+const PRESETS = {
+  '🍕 What to eat': ['Pizza','Shawarma','Biryani','Burger','Sushi','Salad','Noodles','Tacos'],
+  '💸 Who pays?': ['Me','You','Split it','Loser of rock-paper-scissors'],
+  '✅ Yes / No': ['Yes','No'],
+  '🎬 Movie night': ['Comedy','Action','Horror','Romance','Animated','Thriller'],
+  '🎲 Truth or dare': ['Truth','Dare'],
+  '🏃 Weekend plan': ['Beach','Mall','Desert drive','Stay home','Brunch','Movie'],
+  '🧹 Who does chores': ['Dishes','Laundry','Trash','Vacuum'],
+  '🪙 Heads / Tails': ['Heads','Tails']
+};
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('spinly_'+k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
+  set(k, v){ try{ localStorage.setItem('spinly_'+k, JSON.stringify(v)); }catch(e){} }
+};
+
+let items = store.get('items', ['Pizza','Shawarma','Biryani','Burger','Sushi']);
+let history = store.get('history', []);
+let elim = store.get('elim', false);
+let sound = store.get('sound', true);
+let rot = 0, spinning = false, lastWinner = -1;
+
+// shared link: #w=<base64url of items>
+(function readHash(){
+  const m = location.hash.match(/[#&]w=([^&]+)/);
+  if(!m) return;
+  try{
+    const b = m[1].replace(/-/g,'+').replace(/_/g,'/');
+    const txt = decodeURIComponent(escape(atob(b)));
+    const list = txt.split('\u001f').map(s=>s.trim()).filter(Boolean).slice(0,60);
+    if(list.length) items = list;
+    history_replace();
+  }catch(e){}
+})();
+function history_replace(){ try{ history.length; window.history.replaceState(null,'',location.pathname); }catch(e){} }
+
+const cv = $('wheel'), ctx = cv.getContext('2d');
+function size(){
+  const r = cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio||1, 3);
+  cv.width = r.width*d; cv.height = r.height*d; draw();
+}
+function draw(){
+  const W = cv.width, R = W/2, n = items.length;
+  ctx.clearRect(0,0,W,W);
+  $('empty').style.display = n<2 ? 'grid' : 'none';
+  ctx.save(); ctx.translate(R,R);
+  // rim
+  ctx.beginPath(); ctx.arc(0,0,R*.995,0,Math.PI*2); ctx.fillStyle='#1b1440'; ctx.fill();
+  if(n===0){ ctx.restore(); return; }
+  const seg = Math.PI*2/n, rr = R*.93;
+  ctx.rotate(rot*Math.PI/180);
+  for(let i=0;i<n;i++){
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,rr,i*seg,(i+1)*seg); ctx.closePath();
+    ctx.fillStyle = COLORS[i%COLORS.length];
+    if(n%COLORS.length===1 && i===n-1 && n>1) ctx.fillStyle = COLORS[(i+3)%COLORS.length];
+    ctx.fill();
+    ctx.strokeStyle='rgba(27,20,64,.35)'; ctx.lineWidth=R*.008; ctx.stroke();
+    // label
+    ctx.save(); ctx.rotate(i*seg+seg/2);
+    ctx.textAlign='right'; ctx.textBaseline='middle'; ctx.fillStyle='#1b1030';
+    let fs = Math.min(R*.11, R*1.6*seg/ (n>12?1.4:1.1) * .45);
+    fs = Math.max(fs, R*.045);
+    ctx.font = `800 ${fs}px ui-rounded, system-ui, sans-serif`;
+    let t = items[i], maxW = rr*.66;
+    while(ctx.measureText(t).width>maxW && t.length>2) t = t.slice(0,-2);
+    if(t!==items[i]) t = t.replace(/.$/,'…');
+    ctx.fillText(t, rr*.9, 0);
+    ctx.restore();
+  }
+  // pegs
+  for(let i=0;i<n;i++){
+    const a=i*seg; ctx.beginPath(); ctx.arc(Math.cos(a)*rr*.985, Math.sin(a)*rr*.985, R*.018, 0, Math.PI*2);
+    ctx.fillStyle='#fff'; ctx.fill();
+  }
+  ctx.restore();
+}
+function indexAt(r){
+  const n = items.length, seg = 360/n;
+  const a = (((270 - r) % 360) + 360) % 360;
+  return Math.floor(a/seg) % n;
+}
+
+// sound
+let ac;
+function tick(){
+  if(!sound) return;
+  try{
+    ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type='triangle'; o.frequency.value = 1400;
+    g.gain.setValueAtTime(.12, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime+.04);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+.05);
+  }catch(e){}
+}
+function tada(){
+  if(!sound) return;
+  try{
+    ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+    [523,659,784,1046].forEach((f,i)=>{
+      const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+i*.09;
+      o.type='sine'; o.frequency.value=f; g.gain.setValueAtTime(.0001,t);
+      g.gain.exponentialRampToValueAtTime(.18,t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+.35);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t+.4);
+    });
+  }catch(e){}
+}
+const buzz = p => { try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} };
+
+function rand(){ const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0]/4294967296; }
+
+function spin(){
+  if(spinning) return;
+  if(items.length<2){ toast('Add at least 2 options'); $('itemInput').focus(); return; }
+  spinning = true; $('spinBtn').disabled = true;
+  const n = items.length, seg = 360/n;
+  const target = Math.floor(rand()*n);
+  const within = .12 + rand()*.76;               // land somewhere inside the slice
+  const want = 270 - (target + within)*seg;      // rotation that puts it under the pointer
+  const start = rot;
+  const delta = (((want - start) % 360) + 360) % 360;
+  const end = start + 360*(5 + Math.floor(rand()*3)) + delta;
+  const dur = 4200 + rand()*1300;
+  const t0 = performance.now();
+  let lastIdx = indexAt(start);
+  const ease = t => 1 - Math.pow(1-t, 4);
+  function frame(now){
+    const t = Math.min(1,(now-t0)/dur);
+    rot = start + (end-start)*ease(t);
+    const idx = indexAt(rot);
+    if(idx!==lastIdx){ lastIdx = idx; tick(); buzz(4); }
+    draw();
+    if(t<1) requestAnimationFrame(frame);
+    else { rot = end % 360; draw(); finish(indexAt(rot)); }
+  }
+  requestAnimationFrame(frame);
+}
+function finish(i){
+  spinning = false; $('spinBtn').disabled = false;
+  lastWinner = i;
+  const w = items[i];
+  history.unshift({w, t: Date.now()}); history = history.slice(0,10); store.set('history', history);
+  renderHistory();
+  $('winner').textContent = w;
+  $('removeBtn').style.display = items.length>2 ? '' : 'none';
+  $('overlay').classList.add('show');
+  tada(); buzz([30,40,60]); confetti();
+  if(elim && items.length>2){
+    items.splice(i,1); save(); render();
+    $('removeBtn').style.display='none';
+  }
+}
+
+function save(){ store.set('items', items); }
+function render(){
+  const ul = $('items'); ul.innerHTML='';
+  items.forEach((t,i)=>{
+    const li = document.createElement('li');
+    const dot = document.createElement('i'); dot.style.background = COLORS[i%COLORS.length];
+    const sp = document.createElement('span'); sp.textContent = t;
+    const b = document.createElement('button'); b.textContent='✕'; b.setAttribute('aria-label','Remove '+t);
+    b.onclick = () => { items.splice(i,1); save(); render(); };
+    li.append(dot, sp, b); ul.append(li);
+  });
+  $('count').textContent = items.length + (items.length===1?' option':' options');
+  draw();
+}
+function addText(txt){
+  const parts = txt.split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);
+  let added = 0;
+  for(const p of parts){ if(items.length>=60) { toast('Max 60 options'); break; } items.push(p.slice(0,40)); added++; }
+  if(added){ save(); render(); buzz(8); }
+}
+function renderHistory(){
+  $('histCard').style.display = history.length ? '' : 'none';
+  $('history').innerHTML = '';
+  history.forEach(h=>{
+    const d = document.createElement('div');
+    const a = document.createElement('span'); a.textContent = h.w;
+    const e = document.createElement('em'); e.textContent = ago(h.t);
+    d.append(a,e); $('history').append(d);
+  });
+}
+function ago(t){
+  const s = Math.round((Date.now()-t)/1000);
+  if(s<60) return 'just now'; if(s<3600) return Math.floor(s/60)+' min ago';
+  if(s<86400) return Math.floor(s/3600)+' h ago'; return new Date(t).toLocaleDateString();
+}
+let tt;
+function toast(m){ const el=$('toast'); el.textContent=m; el.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>el.classList.remove('show'),1900); }
+
+// confetti
+const cc = $('confetti'), cx = cc.getContext('2d');
+function confetti(){
+  const d = window.devicePixelRatio||1;
+  cc.width = innerWidth*d; cc.height = innerHeight*d;
+  const ps = Array.from({length:140},()=>({
+    x: cc.width/2, y: cc.height*.42, vx:(rand()-.5)*22*d, vy:(-rand()*18-6)*d,
+    s:(5+rand()*7)*d, r:rand()*6, vr:(rand()-.5)*.4, c:COLORS[Math.floor(rand()*COLORS.length)]
+  }));
+  const t0 = performance.now();
+  (function f(now){
+    cx.clearRect(0,0,cc.width,cc.height);
+    ps.forEach(p=>{ p.vy += .55*d; p.vx*=.99; p.x+=p.vx; p.y+=p.vy; p.r+=p.vr;
+      cx.save(); cx.translate(p.x,p.y); cx.rotate(p.r); cx.fillStyle=p.c; cx.fillRect(-p.s/2,-p.s/3,p.s,p.s*.66); cx.restore(); });
+    if(now-t0<2600) requestAnimationFrame(f); else cx.clearRect(0,0,cc.width,cc.height);
+  })(t0);
+}
+
+// share
+function shareLink(){
+  const txt = items.join('\u001f');
+  const b = btoa(unescape(encodeURIComponent(txt))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  return location.origin + location.pathname + '#w=' + b;
+}
+$('shareBtn').onclick = async () => {
+  if(items.length<2) return toast('Add at least 2 options');
+  const url = shareLink();
+  try{
+    if(navigator.share){ await navigator.share({title:'Spin my wheel', text:'Can\u2019t decide — spin this:', url}); return; }
+  }catch(e){ if(e && e.name==='AbortError') return; }
+  try{ await navigator.clipboard.writeText(url); toast('Link copied'); }
+  catch(e){ prompt('Copy this link', url); }
+};
+
+// events
+$('addForm').onsubmit = e => { e.preventDefault(); const v=$('itemInput').value; if(v.trim()){ addText(v); $('itemInput').value=''; } $('itemInput').focus(); };
+$('itemInput').addEventListener('paste', e => {
+  const t = (e.clipboardData||window.clipboardData).getData('text');
+  if(/[\n,;]/.test(t)){ e.preventDefault(); addText(t); }
+});
+$('spinBtn').onclick = spin; $('hub').onclick = spin;
+$('againBtn').onclick = () => { $('overlay').classList.remove('show'); setTimeout(spin, 250); };
+$('removeBtn').onclick = () => {
+  if(lastWinner>-1 && items.length>2){ items.splice(lastWinner,1); save(); render(); }
+  $('overlay').classList.remove('show'); setTimeout(spin, 250);
+};
+$('closeBtn').onclick = () => $('overlay').classList.remove('show');
+$('overlay').onclick = e => { if(e.target.id==='overlay') $('overlay').classList.remove('show'); };
+$('clearBtn').onclick = () => { if(!items.length) return; if(confirm('Remove all options?')){ items=[]; save(); render(); } };
+$('clearHist').onclick = () => { history=[]; store.set('history',history); renderHistory(); };
+function setElim(v){ elim=v; store.set('elim',v); $('elim').classList.toggle('on',v); $('elim').setAttribute('aria-checked',v); }
+$('elim').onclick = () => setElim(!elim);
+$('elim').onkeydown = e => { if(e.key===' '||e.key==='Enter'){ e.preventDefault(); setElim(!elim);} };
+function setSound(v){ sound=v; store.set('sound',v); $('sound').textContent = v?'🔊':'🔇'; }
+$('sound').onclick = () => setSound(!sound);
+
+// swipe / flick the wheel to spin
+let sy=null;
+cv.addEventListener('pointerdown', e => { sy = {x:e.clientX,y:e.clientY,t:performance.now()}; });
+cv.addEventListener('pointerup', e => {
+  if(!sy) return; const dx=e.clientX-sy.x, dy=e.clientY-sy.y, dt=performance.now()-sy.t; sy=null;
+  if(Math.hypot(dx,dy)>40 && dt<600) spin();
+});
+
+const pr = $('presets');
+Object.keys(PRESETS).forEach(k=>{
+  const b=document.createElement('button'); b.className='chip'; b.textContent=k;
+  b.onclick=()=>{ items=[...PRESETS[k]]; save(); render(); rot=0; draw(); window.scrollTo({top:0,behavior:'smooth'}); buzz(10); };
+  pr.append(b);
+});
+
+setElim(elim); setSound(sound); render(); renderHistory();
+addEventListener('resize', size); size();
+})();
+</script>
+</body>
+</html>

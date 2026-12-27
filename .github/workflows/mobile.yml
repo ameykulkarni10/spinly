@@ -1,0 +1,53 @@
+name: Build native app (React Native)
+on:
+  workflow_dispatch:
+  push:
+    paths: ['mobile/**', '.github/workflows/mobile.yml']
+permissions:
+  contents: write
+concurrency: { group: spinly-android, cancel-in-progress: true }
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - name: Generate Android project
+        run: npx expo prebuild -p android --no-install
+        env: { CI: '1', EXPO_NO_TELEMETRY: '1' }
+      - name: Build APK
+        working-directory: mobile/android
+        run: ./gradlew --no-daemon assembleRelease bundleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Sign with the upload key (when it's set up)
+        env:
+          KS: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+          KP: ${{ secrets.UPLOAD_KEYSTORE_PASS }}
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          if [ -z "$KS" ]; then cp $APK Spinly-native.apk; cp $AAB Spinly-unsigned.aab; echo "SIGNED=no" >> $GITHUB_ENV; exit 0; fi
+          echo "$KS" | base64 -d > ks.jks
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/apksigner sign --ks ks.jks --ks-key-alias spinly --ks-pass pass:$KP --key-pass pass:$KP --out Spinly-native.apk $APK
+          cp $AAB Spinly.aab && zip -q -d Spinly.aab 'META-INF/*' || true
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore ks.jks -storepass "$KP" -keypass "$KP" Spinly.aab spinly
+          jarsigner -verify Spinly.aab | tail -1
+          keytool -list -v -keystore ks.jks -storepass "$KP" -alias spinly | grep SHA256
+          rm ks.jks; echo "SIGNED=yes" >> $GITHUB_ENV
+      - name: Publish download
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          if [ "$SIGNED" = yes ]; then
+            gh release delete native-release -y --cleanup-tag 2>/dev/null || true
+            gh release create native-release Spinly.aab Spinly-native.apk --title "Spinly for Google Play (build #${{ github.run_number }})" \
+              --notes "Upload Spinly.aab to Google Play Console. Spinly-native.apk is the same build for direct install." --prerelease
+          fi
+          gh release delete native-test -y --cleanup-tag 2>/dev/null || true
+          gh release create native-test Spinly-native.apk $(ls Spinly-unsigned.aab 2>/dev/null) --title "Spinly native app (test build #${{ github.run_number }})" \
+            --notes "React Native test build. Install Spinly-native.apk on an Android phone." --prerelease
